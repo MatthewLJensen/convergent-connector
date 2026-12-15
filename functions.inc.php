@@ -91,4 +91,25 @@ function convergentdashboard_get_config($engine) {
     $ext->add($c, 's', '', new ext_setvar('FAX_RESULT_STATUSSTRING', '${FAXSTATUSSTRING}'));
     $ext->add($c, 's', '', new ext_setvar('FAX_RESULT_MODE', '${FAXMODE}'));
     $ext->add($c, 's', '', new ext_hangup());
+
+    // Inbound fax relay - the agent originates PJSIP/<ext> (the fax machine's
+    // ATA) into here to print a fax the PBX received. AMI only, not a
+    // destination. The agent passes:
+    //   FAXFILE    the received TIFF in its spool
+    //   RELAYID    the fax id; RELAYEXT the extension; RELAYFROM the sender's number
+    //   RELAYOPTS  SendFAX options: zf (T.38, falling back to audio) or F (audio only)
+    // No header line: the sender's own header is already on the pages.
+    $c = 'convergent-fax-relay';
+    $ext->add($c, 's', '', new ext_noop('=== CONVERGENT FAX RELAY ${RELAYID} to ${RELAYEXT} ==='));
+    $ext->add($c, 's', '', new ext_setvar('CONVERGENT_FAX_RELAY', '1'));
+    $ext->add($c, 's', '', new ext_setvar('FAXOPT(ecm)', 'yes'));
+    $ext->add($c, 's', '', new ext_setvar('FAXOPT(headerinfo)', ''));
+    $ext->add($c, 's', '', new ext_setvar('FAXOPT(localstationid)', '${RELAYFROM}'));
+    $ext->add($c, 's', '', new ext_setvar('FAXOPT(minrate)', '4800'));
+    $ext->add($c, 's', '', new ext_setvar('FAXOPT(maxrate)', '14400'));
+    $ext->add($c, 's', '', new ext_wait('1'));
+    $ext->add($c, 's', '', new ext_sendfax('${FAXFILE},${RELAYOPTS}'));
+    $ext->add($c, 's', '', new ext_noop('FAX Result: ${FAXSTATUS} - ${FAXSTATUSSTRING}'));
+    $ext->add($c, 's', '', new ext_noop('Pages: ${FAXPAGES}, Rate: ${FAXBITRATE}, Mode: ${FAXMODE}'));
+    $ext->add($c, 's', '', new ext_hangup());
 }
