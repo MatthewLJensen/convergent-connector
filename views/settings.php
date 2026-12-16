@@ -187,6 +187,56 @@ $cfg = $config['config'] ?? [];
         </div>
     </div>
 
+    <!-- Outbound Fax Trunks -->
+    <?php
+        $faxTrunkChoices = method_exists($convergent ?? null, 'getFaxTrunkChoices')
+            ? $convergent->getFaxTrunkChoices()
+            : [];
+    ?>
+    <div class="panel panel-default" id="cvg-fax-trunks">
+        <div class="panel-heading">
+            <h3 class="panel-title"><i class="fa fa-fax"></i> Outbound Fax Trunks</h3>
+        </div>
+        <div class="panel-body">
+            <input type="hidden" name="fax_trunks_present" value="1">
+            <p class="help-block" style="margin-top: 0;">
+                Faxes sent from the dashboard go out on the first ticked trunk. If that trunk can't place
+                the call (it's offline, missing, or the carrier refuses it), the next one is tried.
+                A busy or unanswered fax number is not retried on another trunk.
+                Drag the rows, or use the arrows, to set the order. Applies to the next fax once saved.
+            </p>
+            <ul class="list-group cvg-fax-trunk-list" style="margin-bottom: 10px;">
+                <?php foreach ($faxTrunkChoices as $t): ?>
+                <li class="list-group-item cvg-fax-trunk" style="cursor: move;">
+                    <span class="pull-right float-right">
+                        <button type="button" class="btn btn-xs btn-default cvg-fax-trunk-up" title="Move up"><i class="fa fa-arrow-up"></i></button>
+                        <button type="button" class="btn btn-xs btn-default cvg-fax-trunk-down" title="Move down"><i class="fa fa-arrow-down"></i></button>
+                    </span>
+                    <i class="fa fa-bars text-muted" style="margin-right: 8px;"></i>
+                    <label style="font-weight: normal; margin: 0;">
+                        <input type="checkbox" name="fax_trunks[]" value="<?php echo htmlspecialchars($t['endpoint']); ?>"
+                               <?php echo $t['chosen'] ? 'checked' : ''; ?>>
+                        <strong><?php echo htmlspecialchars($t['label']); ?></strong>
+                        <?php if ($t['label'] !== $t['endpoint']): ?>
+                            <span class="text-muted">(<?php echo htmlspecialchars($t['endpoint']); ?>)</span>
+                        <?php endif; ?>
+                    </label>
+                    <span class="cvg-fax-trunk-rank label label-primary" style="margin-left: 6px;"></span>
+                    <?php if ($t['note'] !== ''): ?>
+                        <br><small class="text-warning"><i class="fa fa-exclamation-triangle"></i> <?php echo htmlspecialchars($t['note']); ?></small>
+                    <?php endif; ?>
+                </li>
+                <?php endforeach; ?>
+            </ul>
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="fax_trunk_custom">Add a PJSIP endpoint that isn't a FreePBX trunk</label>
+                <input type="text" class="form-control" id="fax_trunk_custom" name="fax_trunk_custom"
+                       placeholder="e.g. my_carrier (comma-separate several; added after the ticked trunks)">
+                <p class="help-block">Nothing ticked: faxes use <code>Bandwidth_Cloud</code>, as before.</p>
+            </div>
+        </div>
+    </div>
+
     <!-- AMI Credentials -->
     <div class="panel panel-default">
         <div class="panel-heading">

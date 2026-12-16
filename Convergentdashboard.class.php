@@ -321,6 +321,7 @@ class Convergentdashboard extends \FreePBX_Helpers implements \BMO
         // their values can legitimately be empty, and an empty value must be
         // stored (not skipped) to convey "disabled"/"host local time".
         $errors = $this->saveRestartSettings($data);
+        $errors = array_merge($errors, $this->saveFaxTrunks($data));
 
         // Send SIGHUP to refresh config in running service. Note: the running
         // service re-reads AMI/ARI/dashboard config on SIGHUP but does NOT
@@ -330,7 +331,7 @@ class Convergentdashboard extends \FreePBX_Helpers implements \BMO
         $this->signalConfigRefresh();
 
         if (!empty($errors)) {
-            $msg = 'Settings saved, but some scheduled-restart values were rejected: '
+            $msg = 'Settings saved, but some values were rejected: '
                 . implode(' ', $errors);
             $this->setSessionMessage($msg, 'warning');
             return ['status' => false, 'message' => $msg, 'errors' => $errors];
@@ -392,6 +393,124 @@ class Convergentdashboard extends \FreePBX_Helpers implements \BMO
             }
         }
 
+        return $errors;
+    }
+
+    /** Default outbound fax trunk when none is chosen (the service's own default). */
+    const DEFAULT_FAX_TRUNK = 'Bandwidth_Cloud';
+
+    /**
+     * The outbound fax trunks, in priority order, as saved (fax_trunks, comma-
+     * separated PJSIP endpoint names). Empty = never chosen: the service then
+     * uses FAX_TRUNK or Bandwidth_Cloud.
+     *
+     * @return string[]
+     */
+    public function getFaxTrunks()
+    {
+        $raw = (string)($this->getConfigValue('fax_trunks') ?? '');
+        $names = array_filter(array_map('trim', explode(',', $raw)), 'strlen');
+        return array_values(array_unique($names));
+    }
+
+    /**
+     * What the Fax panel lists: the chosen trunks first, in their order, then
+     * this PBX's other PJSIP trunks. Each: endpoint, label, chosen, and a note
+     * when it isn't a usable FreePBX trunk (disabled, or not found).
+     *
+     * With nothing chosen yet, Bandwidth_Cloud is shown chosen: that is what the
+     * service uses today, so saving without changes keeps today's behaviour.
+     *
+     * @return array<int, array{endpoint:string,label:string,chosen:bool,note:string}>
+     */
+    public function getFaxTrunkChoices()
+    {
+        $trunks = [];
+        try {
+            $stmt = $this->db->query(
+                "SELECT `channelid`, `name`, `disabled` FROM `trunks` WHERE `tech` = 'pjsip' ORDER BY `name`"
+            );
+            foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+                $endpoint = (string)$row['channelid'];
+                if ($endpoint === '') {
+                    continue;
+                }
+                $trunks[$endpoint] = [
+                    'label' => (string)($row['name'] ?: $endpoint),
+                    'disabled' => strtolower((string)$row['disabled']) === 'on',
+                ];
+            }
+        } catch (\Throwable $e) {
+            freepbx_log(FPBX_LOG_NOTICE, "Convergent getFaxTrunkChoices: " . $e->getMessage());
+        }
+
+        $chosen = $this->getFaxTrunks();
+        if (empty($chosen)) {
+            $chosen = [self::DEFAULT_FAX_TRUNK];
+        }
+
+        $describe = function ($endpoint, $isChosen) use ($trunks) {
+            $t = $trunks[$endpoint] ?? null;
+            $note = '';
+            if ($t === null) {
+                $note = 'Not a FreePBX trunk on this PBX: it must exist as a PJSIP endpoint, or faxes fail on it';
+            } elseif ($t['disabled']) {
+                $note = 'Disabled in FreePBX';
+            }
+            return [
+                'endpoint' => $endpoint,
+                'label' => $t ? $t['label'] : $endpoint,
+                'chosen' => $isChosen,
+                'note' => $note,
+            ];
+        };
+
+        $list = [];
+        foreach ($chosen as $endpoint) {
+            $list[] = $describe($endpoint, true);
+        }
+        foreach (array_keys($trunks) as $endpoint) {
+            if (!in_array($endpoint, $chosen, true)) {
+                $list[] = $describe($endpoint, false);
+            }
+        }
+        return $list;
+    }
+
+    /**
+     * Save the Fax panel: the ticked trunks in the order shown (fax_trunks[]),
+     * plus any typed in (fax_trunk_custom, comma-separated). Only when the
+     * panel was on the form (fax_trunks_present), so another save path can't
+     * clear it. The running service picks it up on the SIGHUP that follows.
+     *
+     * @return string[] validation errors
+     */
+    private function saveFaxTrunks($data)
+    {
+        if (!isset($data['fax_trunks_present'])) {
+            return [];
+        }
+        $errors = [];
+        $names = [];
+        $ticked = $data['fax_trunks'] ?? [];
+        if (!is_array($ticked)) {
+            $ticked = [$ticked];
+        }
+        $typed = explode(',', (string)($data['fax_trunk_custom'] ?? ''));
+        foreach (array_merge($ticked, $typed) as $name) {
+            $name = trim((string)$name);
+            if ($name === '') {
+                continue;
+            }
+            if (!preg_match('/^[A-Za-z0-9_.+\-]{1,80}$/', $name)) {
+                $errors[] = 'Fax trunk "' . $name . '" isn\'t a valid PJSIP endpoint name.';
+                continue;
+            }
+            if (!in_array($name, $names, true)) {
+                $names[] = $name;
+            }
+        }
+        $this->upsertConfigValue('fax_trunks', implode(',', $names));
         return $errors;
     }
 

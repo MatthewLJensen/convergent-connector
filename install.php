@@ -300,6 +300,9 @@ $defaults = [
     ['restart_schedule', '0 4 * * *', '5-field cron schedule for the service self-restart. Empty disables it.'],
     ['restart_drain_timeout_seconds', '120', 'Seconds to let active calls finish before forcing a scheduled restart (10-600).'],
     ['restart_timezone', '', 'IANA timezone the restart schedule is evaluated in. Blank = server local time.'],
+
+    // Outbound fax (1 key) - Settings -> Outbound Fax Trunks. Empty = the service default (Bandwidth_Cloud).
+    ['fax_trunks', '', 'PJSIP trunks for outbound faxes, in priority order (comma-separated). Empty = Bandwidth_Cloud.'],
 ];
 
 foreach ($defaults as $config) {

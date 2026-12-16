@@ -85,6 +85,15 @@ Navigate to **Admin > Convergent Dashboard** in FreePBX:
 - **Audio Port Range**: Internal port range for Asterisk audio streaming (default: `9000-10000`)
 - **Speech Language**: BCP-47 language code for transcription (`en-US`, `fr-CA`, etc.)
 
+#### Outbound Fax Trunks (module 1.0.9, agent 0.13.0)
+- Tick the PJSIP trunks faxes may use and put them in order (drag, or the arrows).
+  A fax goes out on the first one. If that trunk can't place the call (missing,
+  offline, network trouble, or the carrier rejects it), the next one is tried.
+  A busy or unanswered number, or one that doesn't exist, is final.
+- PJSIP endpoints that aren't FreePBX trunks can be typed in.
+- Nothing ticked: `Bandwidth_Cloud`, as before. Saved as `fax_trunks`; the
+  running service picks it up on save (SIGHUP), no restart needed.
+
 #### AMI Credentials (auto-detected from manager.conf)
 - **AMI Host**: Asterisk Manager Interface host
 - **AMI Port**: Asterisk Manager Interface port

@@ -133,6 +133,38 @@
             $('#btn-force-reinstall-module').off('click.cvg').on('click.cvg', function() {
                 self.forceReinstallModule();
             });
+            self.initFaxTrunks();
+        },
+
+        // Outbound Fax Trunks: order is the order of the rows (ticked boxes post
+        // in document order). Drag (jQuery UI, when FreePBX has it) or arrows.
+        initFaxTrunks: function() {
+            var $list = $('.cvg-fax-trunk-list');
+            if (!$list.length) return;
+            var suffix = function(k) {
+                if (k % 100 >= 11 && k % 100 <= 13) return 'th';
+                return ['th', 'st', 'nd', 'rd'][k % 10] || 'th';
+            };
+            var renumber = function() {
+                var n = 0;
+                $list.children('.cvg-fax-trunk').each(function() {
+                    var on = $(this).find('input[type=checkbox]').prop('checked');
+                    $(this).find('.cvg-fax-trunk-rank').text(on ? (++n) + suffix(n) : '');
+                });
+            };
+            $list.off('.cvg').on('click.cvg', '.cvg-fax-trunk-up', function() {
+                var $li = $(this).closest('li');
+                $li.prev().before($li);
+                renumber();
+            }).on('click.cvg', '.cvg-fax-trunk-down', function() {
+                var $li = $(this).closest('li');
+                $li.next().after($li);
+                renumber();
+            }).on('change.cvg', 'input[type=checkbox]', renumber);
+            if ($.fn.sortable) {
+                $list.sortable({ items: '> li', axis: 'y', update: renumber });
+            }
+            renumber();
         },
 
         // In-flight status_section requests, by section name
