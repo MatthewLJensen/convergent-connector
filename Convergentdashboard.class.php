@@ -8,6 +8,8 @@
 
 namespace FreePBX\modules;
 
+require_once __DIR__ . '/WebPhone.php';
+
 class Convergentdashboard extends \FreePBX_Helpers implements \BMO
 {
     private $db;
@@ -75,6 +77,53 @@ class Convergentdashboard extends \FreePBX_Helpers implements \BMO
         }
     }
 
+    /** @var Convergentdashboard\WebPhone|null */
+    private $webPhone;
+
+    /** The web phone devices (97 + extension): see WebPhone.php. */
+    public function webPhone()
+    {
+        if ($this->webPhone === null) {
+            $this->webPhone = new Convergentdashboard\WebPhone(
+                $this->freepbx,
+                function ($key) { return $this->getConfigValue($key); },
+                function ($key, $value) { $this->upsertConfigValue($key, $value); }
+            );
+        }
+        return $this->webPhone;
+    }
+
+    /** Web phone tab: create and remove 97xxx devices to match the ticks. */
+    public function saveWebPhones($data)
+    {
+        if (!isset($data['web_phones_present'])) {
+            return;
+        }
+        $ticked = $data['web_phones'] ?? [];
+        if (!is_array($ticked)) {
+            $ticked = [$ticked];
+        }
+        list($changed, $messages, $errors) = $this->webPhone()->save($ticked);
+        $text = implode(' ', array_merge($messages, $errors));
+        if ($changed) {
+            $text .= ' Click Apply Config to make the change live.';
+        }
+        if ($text === '') {
+            $text = 'No changes.';
+        }
+        $this->setSessionMessage(trim($text), empty($errors) ? 'success' : 'warning');
+    }
+
+    /** Core hook (module.xml): an extension was deleted. */
+    public function webPhoneDelUser($extension, $editmode = false)
+    {
+        try {
+            $this->webPhone()->onDelUser($extension, $editmode);
+        } catch (\Throwable $e) {
+            freepbx_log(FPBX_LOG_WARNING, 'Convergent web phone: ' . $e->getMessage());
+        }
+    }
+
     public function backup() {}
     public function restore($backup) {}
 
@@ -85,6 +134,14 @@ class Convergentdashboard extends \FreePBX_Helpers implements \BMO
             switch ($_POST['action']) {
                 case 'save_settings':
                     $this->saveSettings($_POST);
+                    break;
+                case 'save_web_phones':
+                    $this->saveWebPhones($_POST);
+                    break;
+                case 'enable_ws_transport':
+                    if ($this->webPhone()->enableWsTransport()) {
+                        $this->setSessionMessage('WebSocket transport turned on. Click Apply Config to make it live.', 'success');
+                    }
                     break;
             }
         }
