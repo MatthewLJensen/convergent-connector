@@ -102,6 +102,29 @@ Navigate to **Admin > Convergent Dashboard** in FreePBX:
 - **Client ID**: API application client ID
 - **Client Secret**: API application client secret
 
+### Web phone
+
+The dashboard's web phone (a WebRTC phone in the browser) registers as a second
+device of the user's extension, numbered **97 + the extension** (97200 for 200).
+The **Web phone** tab lists the extensions: tick the ones that get one, Save,
+then **Apply Config**. The module never reloads FreePBX itself. Unticking removes
+the device; deleting the extension removes it too.
+
+- Calls to the extension ring the web phone with the desk phone, and calls from
+  it show the extension's caller ID (FreePBX maps the device to its user).
+- Asterisk needs the PJSIP **ws** transport (the tab can turn it on). The browser
+  never connects to Asterisk: the Convergent service relays to `/ws` on
+  127.0.0.1 and keeps the device's random password, so keep 8088/8089 closed to
+  the internet.
+- Devices: DTLS-SRTP with `dtls_setup=passive` (not `webrtc=yes`, which makes
+  Asterisk the DTLS client and fails against Chrome's mDNS addresses), ICE, AVPF,
+  rtcp-mux, bundle, G.722 + G.711, RFC 4733 DTMF, RTP timeouts 60 s / 600 s on hold.
+- Only devices this module made are ever changed or removed. Recreating an
+  extension (delete and add) drops the web phone from its ring list; the next
+  Apply Config puts it back.
+- Dashboard users also need the **Use web phone** permission. Emergency numbers
+  can't be dialled from the web phone.
+
 ## Manual Service Setup (Alternative)
 
 If automated setup doesn't work, create the files manually:

@@ -67,7 +67,7 @@ class WebPhone
                 $out[$ext] = true;
             }
         }
-        return array_keys($out);
+        return array_map('strval', array_keys($out));
     }
 
     private function setManagedExtensions(array $extensions)
@@ -213,6 +213,7 @@ class WebPhone
         $changed = false;
 
         foreach ($managed as $ext) {
+            $ext = (string)$ext;
             if (isset($want[$ext])) {
                 $keep[] = $ext;
                 continue;
@@ -229,6 +230,7 @@ class WebPhone
         $this->setManagedExtensions($keep);
 
         foreach (array_keys($want) as $ext) {
+            $ext = (string)$ext; // PHP turns numeric array keys into ints
             if (in_array($ext, $keep, true)) {
                 // Already ours: put it back in the ring list if an edit dropped it.
                 if ($this->repairRingList($ext)) {
@@ -353,6 +355,11 @@ class WebPhone
                 throw new \RuntimeException("$id now belongs to " . ($dev['user'] ?? 'nobody') . ', not ' . $ext);
             }
             $core->delDevice($id);
+            // Core's delDevice leaves DEVICE/<id>/tech behind.
+            $astman = $this->freepbx->astman;
+            if ($astman && $astman->connected()) {
+                $astman->database_del('DEVICE', $id . '/tech');
+            }
         }
         $this->freepbx->Certman->removeDTLSOptions($id);
     }
