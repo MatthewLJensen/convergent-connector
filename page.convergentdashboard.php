@@ -59,6 +59,11 @@ if (isset($_SESSION['convergent_message'])) {
                 <i class="fa fa-key"></i> Credentials
             </a>
         </li>
+        <li role="presentation" class="<?php echo $activeTab === 'webphone' ? 'active' : ''; ?>">
+            <a href="#webphone" aria-controls="webphone" role="tab" data-toggle="tab">
+                <i class="fa fa-phone"></i> Web phone
+            </a>
+        </li>
         <li role="presentation" class="<?php echo $activeTab === 'logs' ? 'active' : ''; ?>">
             <a href="#logs" aria-controls="logs" role="tab" data-toggle="tab">
                 <i class="fa fa-list"></i> Logs
@@ -81,6 +86,11 @@ if (isset($_SESSION['convergent_message'])) {
         <!-- Credentials Tab -->
         <div role="tabpanel" class="tab-pane <?php echo $activeTab === 'credentials' ? 'active' : ''; ?>" id="credentials">
             <?php include __DIR__ . '/views/credentials.php'; ?>
+        </div>
+
+        <!-- Web phone Tab -->
+        <div role="tabpanel" class="tab-pane <?php echo $activeTab === 'webphone' ? 'active' : ''; ?>" id="webphone">
+            <?php include __DIR__ . '/views/webphone.php'; ?>
         </div>
 
         <!-- Logs Tab -->

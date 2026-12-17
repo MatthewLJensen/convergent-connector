@@ -29,6 +29,9 @@
         <module>core</module>
     </depends>
     <hooks>
+        <core class="Core" namespace="FreePBX\modules">
+            <method callingMethod="delUser" class="Convergentdashboard" namespace="FreePBX\modules">webPhoneDelUser</method>
+        </core>
         <framework namespace="FreePBX\Console\Command" class="Chown">
             <method namespace="FreePBX\modules" class="Convergentdashboard" callingMethod="fwcChownFiles">chownFreepbx</method>
         </framework>

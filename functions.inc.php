@@ -91,4 +91,12 @@ function convergentdashboard_get_config($engine) {
     $ext->add($c, 's', '', new ext_setvar('FAX_RESULT_STATUSSTRING', '${FAXSTATUSSTRING}'));
     $ext->add($c, 's', '', new ext_setvar('FAX_RESULT_MODE', '${FAXMODE}'));
     $ext->add($c, 's', '', new ext_hangup());
+
+    // Web phone devices (97 + extension): put any that an extension's
+    // delete-and-recreate dropped back into its ring list (AstDB only).
+    try {
+        \FreePBX::Convergentdashboard()->webPhone()->repairAll();
+    } catch (\Throwable $e) {
+        freepbx_log(FPBX_LOG_WARNING, 'Convergent web phone repair: ' . $e->getMessage());
+    }
 }
